@@ -1,0 +1,5 @@
+line-length = 120
+
+[lint]
+# FastAPI's Depends() in argument defaults is the framework's idiom
+ignore = ["B008"]

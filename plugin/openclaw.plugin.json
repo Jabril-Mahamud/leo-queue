@@ -1,0 +1,12 @@
+{
+  "id": "leo-queue",
+  "name": "Leo queue",
+  "description": "Queue every chat message and cron/heartbeat turn through leo-queue (run, wait, skip, cut); drains held items every 15s.",
+  "version": "0.1.0",
+  "configSchema": {
+    "type": "object",
+    "properties": { "url": { "type": "string" }, "token": { "type": "string" } },
+    "additionalProperties": false
+  },
+  "activation": { "onStartup": true }
+}

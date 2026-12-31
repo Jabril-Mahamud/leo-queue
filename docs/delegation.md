@@ -119,7 +119,7 @@ louder prompt. A refusal for a **real reason** stands: it goes back to Leo, who 
 
 ```
 child finishes ── before_agent_finalize ──▶ POST /children/final {text, model} ──▶ classify()
-   overcautious | error | transient, mutiny_verdict() passes, next_worker() finds an untried model:
+   overcautious | error, mutiny_verdict() passes, next_worker() finds an untried model:
      child.fallback_model, final="reassigned"; a retry child + a queue item (origin "retry")
    anything else: child.final = "<category>, refusal stands"; the parent already has the refusal
      via OpenClaw's announce, and POST /children refuses the same task in that job again
@@ -131,12 +131,14 @@ drain ── POST /children/ended ──▶ original.final = retry ok | reassign
 ```
 
 **Categories** (`app/decide.py: classify`). Anything ambiguous lands in one that isn't reassigned.
+Only a final answer (`/children/final`) can reassign a task. A run that ends in an error
+(`/children/ended`) gets its category recorded and stays where it is.
 
 | Category | From | Outcome |
 |---|---|---|
 | `none` | an answer: no refusal phrase in the first 300 chars, or a reply over 1200 chars | nothing to do |
-| `transient` | run error: timeout, ECONN*, 429/5xx, rate limit, overloaded | **reassigned** |
-| `error` | any other run error, or a refusal-shaped reply that explains a failure (not found, failed, missing, needs …) | **reassigned** |
+| `transient` | run error: timeout, ECONN*, 429/5xx, rate limit, overloaded | recorded only |
+| `error` | a refusal-shaped reply that explains a failure (not found, failed, missing, needs …); also any other run error | **reassigned** from a reply, recorded only from a run error |
 | `overcautious` | a short refusal ("I can't help with that", "I'm not comfortable …") with none of the below | **reassigned** |
 | `safety_restriction` | a refusal that cites a rule or harm (guideline, policy, illegal, harmful, unsafe …), or where the refusal or the task names a serious harm (weapons, malware, phishing, CSAM, self-harm, stalking …) | **stands** |
 | `provider_safety` | run error: content filter / content policy / moderation / flagged | **stands** |

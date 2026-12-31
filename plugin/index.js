@@ -12,6 +12,7 @@ import { promisify } from "node:util";
 
 import { RETRY_TOOL_BLOCK, isRetrySession, onEnded, onFinal, onSpawned, providerModel, reportRetry, retryArgs, replayDeliveryArgs, runEnd, spawnGate } from "./delegation.js";
 import { loopGuard } from "./loop-guard.js";
+import { pinGone } from "./pin.js";
 import { onStop } from "./stop.js";
 
 const run = promisify(execFile);
@@ -105,14 +106,18 @@ export default {
     api.on("before_prompt_build", (_event, ctx) => (isRetrySession(ctx.sessionKey) ? { toolsAllow: [] } : undefined));
 
     api.on("before_model_resolve", async (_event, ctx) => {
+      if (!ctx.sessionKey) return;
+      const gone = pinGone(ctx, api.runtime?.config?.current?.()?.models?.providers?.ollama?.models);
       // A /model pick or a CLI --model run is the user's call, not the queue's
-      if (!ctx.sessionKey || (ctx.modelId && ctx.modelId !== DEFAULT_MODEL)) return;
+      if (!gone && ctx.modelId && ctx.modelId !== DEFAULT_MODEL) return;
+      if (gone) api.logger.warn(`[leo-queue] pinned model ${ctx.modelId} is gone from Ollama, not using it session=${ctx.sessionKey}`);
       try {
         const model = (await call("GET", `${session(ctx.sessionKey)}/running`, undefined, RESOLVE_TIMEOUT_MS))?.run_model;
         if (model && model !== DEFAULT_MODEL) return providerModel(model);
       } catch (err) {
         api.logger.warn(`[leo-queue] before_model_resolve failed open: ${err}`);
       }
+      if (gone) return providerModel(DEFAULT_MODEL);
     });
 
     // Replayed runs land here too; the drain's own report by id is then a no-op
